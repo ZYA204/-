@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#101217" />
+  <title>墨渊 · INK ABYSS</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- ============ 局内 HUD ============ -->
+    <div id="hud" class="hidden">
+      <div class="xp-bar-wrap">
+        <div id="xp-bar-fill" class="xp-bar-fill"></div>
+      </div>
+
+      <div class="hud-top">
+        <!-- 左上：等级、血量、装备栏 -->
+        <div class="hud-left">
+          <div class="hud-status-row">
+            <span id="hud-level" class="pill-level">Lv.1</span>
+            <div class="hp-bar-outer">
+              <div id="hud-hp-fill" class="hp-bar-fill"></div>
+              <span id="hud-hp-text" class="hp-bar-text">100 / 100</span>
+            </div>
+            <span id="hud-revive" class="pill-revive hidden" title="墨魂续命">✦×1</span>
+          </div>
+          <div class="hud-slots">
+            <div id="hud-weapons" class="slot-row"></div>
+            <div id="hud-passives" class="slot-row"></div>
+          </div>
+        </div>
+
+        <!-- 中上：计时与战绩 -->
+        <div class="hud-center">
+          <div id="hud-timer" class="hud-timer">00:00</div>
+          <div class="hud-counters">
+            <span title="击杀数">☠ <b id="hud-kills">0</b></span>
+            <span title="画地为牢次数">◯ <b id="hud-loops">0</b></span>
+            <span id="hud-enemy-count" class="hud-perf" title="当前场上敌人数">敌 0</span>
+          </div>
+        </div>
+
+        <!-- 右上：静音与暂停按钮 (>=48px) -->
+        <div class="hud-right">
+          <button id="btn-mute" class="icon-btn" aria-label="开关声音" title="声音">🔊</button>
+          <button id="btn-pause" class="icon-btn" aria-label="暂停游戏" title="暂停 (Esc)">⏸</button>
+        </div>
+      </div>
+
+      <!-- Boss 血条 -->
+      <div id="boss-bar" class="boss-bar hidden">
+        <div class="boss-bar-header">
+          <span id="boss-name" class="boss-name">墨魁·断毫</span>
+          <span id="boss-hp-num" class="boss-hp-num">2600 / 2600</span>
+        </div>
+        <div class="boss-shield-track">
+          <div id="boss-shield-fill" class="boss-shield-fill"></div>
+        </div>
+        <div class="boss-hp-track">
+          <div id="boss-hp-fill" class="boss-hp-fill"></div>
+        </div>
+      </div>
+
+      <!-- Boss 登场横幅 & 轻提示 -->
+      <div id="boss-banner" class="boss-banner hidden">
+        <div id="boss-banner-sub" class="boss-banner-sub">第五分钟 · 中 Boss</div>
+        <div id="boss-banner-title" class="boss-banner-title">墨魁·断毫</div>
+      </div>
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- 右下：冲刺按钮（双端显示，移动端 >=72px 触控区，多点触控独立） -->
+      <button id="btn-dash" class="dash-btn" aria-label="冲刺">
+        <svg class="dash-ring" viewBox="0 0 80 80">
+          <circle class="dash-ring-bg" cx="40" cy="40" r="35"></circle>
+          <circle id="dash-ring-fg" class="dash-ring-fg" cx="40" cy="40" r="35"></circle>
+        </svg>
+        <span class="dash-label">冲刺</span>
+        <span id="dash-key-hint" class="dash-key">SPACE</span>
+      </button>
+    </div>
+
+    <!-- ============ 开始界面 ============ -->
+    <div id="screen-start" class="overlay">
+      <div class="panel start-panel">
+        <div class="title-header">
+          <div class="title-seal">执笔</div>
+          <h1 class="game-title">墨 渊</h1>
+          <div class="game-subtitle">INK ABYSS · 水墨肉鸽幸存者</div>
+        </div>
+
+        <div class="mechanic-tip">
+          <span class="tip-tag">招牌绝技</span>
+          移动留墨减速增伤 · 冲刺加粗延长 · <b>绕怪首尾闭合触发【画地为牢】</b>定身墨爆！
+        </div>
+
+        <div class="starter-section">
+          <div class="section-label">选择初始武器</div>
+          <div id="starter-weapons" class="starter-grid"></div>
+        </div>
+
+        <div class="start-actions">
+          <button id="btn-play" class="btn btn-primary btn-lg">落笔入渊</button>
+          <button id="btn-meta" class="btn btn-secondary">
+            <span>渊坛强化</span>
+            <span class="soul-badge">◈ <b id="start-souls">0</b></span>
+          </button>
+        </div>
+
+        <div class="controls-footnote">
+          <span>电脑：WASD/方向键移动 · 空格冲刺 · Esc 暂停</span>
+          <span>手机：左半屏任意处拖动摇杆 · 右下角冲刺</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 局外成长界面（渊坛强化） ============ -->
+    <div id="screen-meta" class="overlay hidden">
+      <div class="panel meta-panel">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title">渊坛强化</h2>
+            <div class="modal-sub">消耗墨魂获得永久提升（自动本地存档）</div>
+          </div>
+          <div class="soul-badge soul-badge-lg">◈ <b id="meta-souls">0</b> 墨魂</div>
+        </div>
+
+        <div id="meta-list" class="meta-grid"></div>
+
+        <div class="modal-footer">
+          <button id="btn-meta-back" class="btn btn-secondary btn-lg">返回主界面</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 升级 / 宝箱三选一 ============ -->
+    <div id="screen-upgrade" class="overlay hidden">
+      <div class="panel upgrade-panel">
+        <div class="upgrade-header">
+          <div id="upgrade-eyebrow" class="upgrade-eyebrow">笔意精进</div>
+          <h2 id="upgrade-title" class="upgrade-title">择一而修</h2>
+        </div>
+        <div id="upgrade-cards" class="upgrade-cards"></div>
+      </div>
+    </div>
+
+    <!-- ============ 暂停界面 ============ -->
+    <div id="screen-pause" class="overlay hidden">
+      <div class="panel pause-panel">
+        <h2 class="modal-title">暂歇笔锋</h2>
+        <div id="pause-stats" class="stats-mini-grid"></div>
+        <div class="pause-actions">
+          <button id="btn-resume" class="btn btn-primary btn-lg">继续执笔</button>
+          <button id="btn-pause-mute" class="btn btn-secondary">声音：开启</button>
+          <button id="btn-restart" class="btn btn-secondary">重新开局</button>
+          <button id="btn-quit" class="btn btn-danger">结束并结算</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 结算界面 ============ -->
+    <div id="screen-gameover" class="overlay hidden">
+      <div class="panel gameover-panel">
+        <div id="gameover-seal" class="gameover-seal">墨沉</div>
+        <h2 id="gameover-title" class="gameover-title">墨尽渊沉</h2>
+        <div id="gameover-subtitle" class="gameover-subtitle">深渊之墨再次归于寂静</div>
+
+        <div id="gameover-stats" class="stats-grid"></div>
+
+        <div class="soul-reward-box">
+          <span>本局获得墨魂</span>
+          <strong id="gameover-souls">+0 ◈</strong>
+        </div>
+
+        <div class="gameover-actions">
+          <button id="btn-retry" class="btn btn-primary btn-lg">再入墨渊</button>
+          <button id="btn-go-meta" class="btn btn-gold">渊坛强化</button>
+          <button id="btn-go-title" class="btn btn-secondary">返回主界面</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 按依赖顺序加载原生模块化脚本（无构建工具） -->
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/inktrail.js"></script>
+  <script src="js/passive.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/weapon.js"></script>
+  <script src="js/enemy.js"></script>
+  <script src="js/spawner.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
